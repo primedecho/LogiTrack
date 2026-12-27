@@ -32,6 +32,8 @@ if (string.IsNullOrWhiteSpace(jwtOptions.Issuer)
 
 builder.Services.Configure<JwtOptions>(builder.Configuration.GetSection(JwtOptions.SectionName));
 builder.Services.Configure<ManagerOptions>(builder.Configuration.GetSection(ManagerOptions.SectionName));
+builder.Services.Configure<InventoryCacheOptions>(builder.Configuration.GetSection(InventoryCacheOptions.SectionName));
+builder.Services.AddMemoryCache();
 builder.Services.AddControllers()
     .AddJsonOptions(options =>
     {

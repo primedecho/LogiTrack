@@ -24,8 +24,8 @@ public class InventoryController : ControllerBase
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     public async Task<ActionResult<IEnumerable<InventoryItemResponse>>> GetAll(CancellationToken cancellationToken)
     {
-        IReadOnlyCollection<InventoryItem> items = await _inventoryService.GetAllAsync(cancellationToken);
-        return Ok(items.Select(DtoMapper.ToResponse));
+        IReadOnlyList<InventoryItemResponse> items = await _inventoryService.GetAllResponsesAsync(cancellationToken);
+        return Ok(items);
     }
 
     [HttpPost]

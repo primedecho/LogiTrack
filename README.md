@@ -1,6 +1,6 @@
 # LogiTrack
 
-LogiTrack is an ASP.NET Core order management API. The current stage stores inventory and orders in SQLite, exposes REST endpoints for those records, and protects those routes with ASP.NET Core Identity roles and JWT access tokens.
+LogiTrack is an ASP.NET Core order management API. The current stage stores inventory and orders in SQLite, exposes REST endpoints for those records, protects those routes with ASP.NET Core Identity roles and JWT access tokens, and caches the inventory list in memory.
 
 Public repository: [https://github.com/primedecho/LogiTrack](https://github.com/primedecho/LogiTrack)
 
@@ -10,7 +10,7 @@ The solution builds and the API runs locally. Controllers are enabled, OpenAPI i
 
 Orders record requested inventory. They do not reserve or deduct available stock.
 
-`POST /api/auth/register` creates a `User` account. `POST /api/auth/login` returns a JWT. Guests cannot access inventory or order endpoints. Ordinary users can view inventory and manage their own orders. Managers can manage inventory and access all orders. The local JWT issuer is an educational example, not a production OAuth or OpenID Connect identity provider.
+`POST /api/auth/register` creates a `User` account. `POST /api/auth/login` returns a JWT. Guests cannot access inventory or order endpoints. Ordinary users can view inventory and manage their own orders. Managers can manage inventory and access all orders. `GET /api/inventory` caches response DTOs for 30 seconds and still requires authentication. The local JWT issuer is an educational example, not a production OAuth or OpenID Connect identity provider.
 
 ## Technologies
 
@@ -21,6 +21,7 @@ Orders record requested inventory. They do not reserve or deduct available stock
 | Persistence | Entity Framework Core 11 with SQLite |
 | Authentication | ASP.NET Core Identity and JWT bearer tokens |
 | Authorization | Role-based access and order ownership checks |
+| Caching | `IMemoryCache` for `GET /api/inventory` |
 | API documentation | `Microsoft.AspNetCore.OpenApi` and Swagger UI |
 | Tests | NUnit and `Microsoft.AspNetCore.Mvc.Testing` |
 
@@ -45,8 +46,10 @@ LogiTrack/
 │   ├── 02-Database.md             EF Core, migrations, and relationships
 │   ├── 03-API-Controllers.md      Endpoint documentation and test results
 │   ├── 04-Authentication.md       Identity, JWT login, and test results
-│   └── 05-Authorization.md        Roles, ownership, and access policy
-├── benchmarks/                    Performance measurements
+│   ├── 05-Authorization.md        Roles, ownership, and access policy
+│   └── 06-Caching.md              Cache expiration, invalidation, and limits
+├── benchmarks/
+│   └── 01-Caching-Performance.md  Measured inventory timings before and after caching
 ├── submission/                    Course submission artifacts
 ├── global.json
 ├── .gitignore
@@ -100,7 +103,7 @@ HTTP requests to `http://localhost:5110` redirect to HTTPS when the `https` prof
 | `POST` | `/api/auth/register` | Register a user account |
 | `POST` | `/api/auth/login` | Authenticate and return a JWT access token |
 | `GET` | `/api/auth/me` | Return the authenticated user |
-| `GET` | `/api/inventory` | List inventory items |
+| `GET` | `/api/inventory` | List inventory items (cached for 30 seconds) |
 | `POST` | `/api/inventory` | Create an inventory item (`Manager`) |
 | `DELETE` | `/api/inventory/{id}` | Delete an unreferenced inventory item (`Manager`) |
 | `GET` | `/api/orders` | List accessible orders |
@@ -123,6 +126,8 @@ Persistence and API tests use isolated temporary SQLite databases.
 - [API controllers](docs/03-API-Controllers.md)
 - [Authentication](docs/04-Authentication.md)
 - [Authorization](docs/05-Authorization.md)
+- [Caching](docs/06-Caching.md)
+- [Caching performance](benchmarks/01-Caching-Performance.md)
 
 ## Version control
 

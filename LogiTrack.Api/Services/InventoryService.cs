@@ -1,8 +1,11 @@
+using LogiTrack.Api.Configuration;
 using LogiTrack.Api.Data;
 using LogiTrack.Api.Dtos;
 using LogiTrack.Api.Exceptions;
 using LogiTrack.Api.Models;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Memory;
+using Microsoft.Extensions.Options;
 
 namespace LogiTrack.Api.Services;
 
@@ -13,18 +16,68 @@ namespace LogiTrack.Api.Services;
 public class InventoryService
 {
     private readonly LogiTrackContext _context;
+    private readonly IMemoryCache? _cache;
+    private readonly InventoryCacheOptions _cacheOptions;
+    private readonly ILogger<InventoryService>? _logger;
 
     public InventoryService(LogiTrackContext context)
+        : this(context, cache: null, new InventoryCacheOptions(), logger: null)
+    {
+    }
+
+    public InventoryService(
+        LogiTrackContext context,
+        IMemoryCache cache,
+        IOptions<InventoryCacheOptions> cacheOptions,
+        ILogger<InventoryService> logger)
+        : this(context, cache, cacheOptions.Value, logger)
+    {
+    }
+
+    private InventoryService(
+        LogiTrackContext context,
+        IMemoryCache? cache,
+        InventoryCacheOptions cacheOptions,
+        ILogger<InventoryService>? logger)
     {
         ArgumentNullException.ThrowIfNull(context);
+        ArgumentNullException.ThrowIfNull(cacheOptions);
         _context = context;
+        _cache = cache;
+        _cacheOptions = cacheOptions;
+        _logger = logger;
     }
 
     public async Task<IReadOnlyCollection<InventoryItem>> GetAllAsync(CancellationToken cancellationToken = default)
     {
-        return await _context.InventoryItems
-            .OrderBy(item => item.ItemId)
-            .ToListAsync(cancellationToken);
+        return await QueryInventoryAsync(cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<InventoryItemResponse>> GetAllResponsesAsync(
+        CancellationToken cancellationToken = default)
+    {
+        if (_cache is not null
+            && _cache.TryGetValue(InventoryCacheOptions.CacheKey, out IReadOnlyList<InventoryItemResponse>? cached)
+            && cached is not null)
+        {
+            _logger?.LogInformation("Inventory cache hit.");
+            return cached;
+        }
+
+        _logger?.LogInformation("Inventory cache miss.");
+        IReadOnlyCollection<InventoryItem> items = await QueryInventoryAsync(cancellationToken);
+        List<InventoryItemResponse> responses = items.Select(DtoMapper.ToResponse).ToList();
+
+        if (_cache is not null)
+        {
+            var entryOptions = new MemoryCacheEntryOptions
+            {
+                AbsoluteExpirationRelativeToNow = TimeSpan.FromSeconds(Math.Max(1, _cacheOptions.DurationSeconds))
+            };
+            _cache.Set(InventoryCacheOptions.CacheKey, (IReadOnlyList<InventoryItemResponse>)responses, entryOptions);
+        }
+
+        return responses;
     }
 
     public async Task<InventoryItem> GetByIdAsync(int itemId, CancellationToken cancellationToken = default)
@@ -54,6 +107,7 @@ public class InventoryService
 
         _context.InventoryItems.Add(item);
         await _context.SaveChangesAsync(cancellationToken);
+        InvalidateCache();
         return item;
     }
 
@@ -89,6 +143,7 @@ public class InventoryService
         item.Quantity = quantity;
         item.Location = location;
         await _context.SaveChangesAsync(cancellationToken);
+        InvalidateCache();
         return item;
     }
 
@@ -108,12 +163,33 @@ public class InventoryService
 
         _context.InventoryItems.Remove(item);
         await _context.SaveChangesAsync(cancellationToken);
+        InvalidateCache();
     }
 
     public async Task<string> DisplayInfoAsync(int itemId, CancellationToken cancellationToken = default)
     {
         InventoryItem item = await GetByIdAsync(itemId, cancellationToken);
         return item.DisplayInfo();
+    }
+
+    public void InvalidateCache()
+    {
+        if (_cache is null)
+        {
+            return;
+        }
+
+        _cache.Remove(InventoryCacheOptions.CacheKey);
+        _logger?.LogInformation("Inventory cache invalidated.");
+    }
+
+    private async Task<IReadOnlyCollection<InventoryItem>> QueryInventoryAsync(CancellationToken cancellationToken)
+    {
+        _logger?.LogInformation("Inventory database query executed.");
+        return await _context.InventoryItems
+            .AsNoTracking()
+            .OrderBy(item => item.ItemId)
+            .ToListAsync(cancellationToken);
     }
 
     private async Task<int> NextItemIdAsync(CancellationToken cancellationToken)

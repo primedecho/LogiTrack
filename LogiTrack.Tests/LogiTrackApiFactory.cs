@@ -11,12 +11,14 @@ internal sealed class LogiTrackApiFactory : WebApplicationFactory<Program>
     internal const string TestManagerPassword = "Warehouse!2026";
 
     private readonly string _directory;
+    private readonly int _cacheDurationSeconds;
 
-    public LogiTrackApiFactory()
+    public LogiTrackApiFactory(int cacheDurationSeconds = 30)
     {
         _directory = Path.Combine(Path.GetTempPath(), "logitrack-api-tests", Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(_directory);
         DatabasePath = Path.Combine(_directory, "logitrack-api.db");
+        _cacheDurationSeconds = cacheDurationSeconds;
     }
 
     public string DatabasePath { get; }
@@ -31,6 +33,7 @@ internal sealed class LogiTrackApiFactory : WebApplicationFactory<Program>
         builder.UseSetting("Manager:Username", TestManagerUsername);
         builder.UseSetting("Manager:Email", TestManagerEmail);
         builder.UseSetting("Manager:Password", TestManagerPassword);
+        builder.UseSetting("InventoryCache:DurationSeconds", _cacheDurationSeconds.ToString());
         builder.UseEnvironment("Development");
     }
 
