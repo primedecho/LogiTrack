@@ -1,0 +1,11 @@
+@LogiTrack.Api_HostAddress = http://localhost:5110
+
+GET {{LogiTrack.Api_HostAddress}}/openapi/v1.json
+Accept: application/json
+
+###
+
+GET {{LogiTrack.Api_HostAddress}}/swagger/index.html
+Accept: text/html
+
+###

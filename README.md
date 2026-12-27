@@ -1,0 +1,72 @@
+# LogiTrack
+
+LogiTrack is an ASP.NET Core order management API. This repository currently contains the solution skeleton only. Application endpoints, persistence, and domain behavior will be added in later stages.
+
+Public repository: [https://github.com/primedecho/LogiTrack](https://github.com/primedecho/LogiTrack)
+
+## Current status
+
+The solution builds and the API runs locally. Controllers are enabled, OpenAPI is generated, and Swagger UI is available in Development. No order-management functionality is implemented yet.
+
+## Technologies
+
+| Area | Technology |
+| --- | --- |
+| Runtime | .NET 11 (`global.json` pins SDK 11.0.101) |
+| API | ASP.NET Core Web API with controllers |
+| API documentation | `Microsoft.AspNetCore.OpenApi` and Swagger UI |
+| Tests | NUnit |
+
+## Project structure
+
+```text
+LogiTrack/
+├── LogiTrack.sln
+├── LogiTrack.Api/                 ASP.NET Core Web API
+│   ├── Controllers/               Controller endpoints (empty until later stages)
+│   ├── Properties/
+│   ├── Program.cs
+│   └── appsettings*.json
+├── LogiTrack.Tests/               NUnit test project
+├── docs/                          Design and testing notes
+├── benchmarks/                    Performance measurements
+├── submission/                    Course submission artifacts
+├── global.json
+├── .gitignore
+└── README.md
+```
+
+## Prerequisites
+
+- [.NET 11 SDK](https://dotnet.microsoft.com/download/dotnet/11.0)
+
+## Build
+
+```powershell
+dotnet restore LogiTrack.sln
+dotnet build LogiTrack.sln
+```
+
+## Run the API
+
+```powershell
+dotnet run --project LogiTrack.Api --launch-profile http
+```
+
+Local URLs:
+
+- API: [http://localhost:5110](http://localhost:5110)
+- OpenAPI document: [http://localhost:5110/openapi/v1.json](http://localhost:5110/openapi/v1.json)
+- Swagger UI: [http://localhost:5110/swagger](http://localhost:5110/swagger)
+
+OpenAPI and Swagger UI are enabled in the Development environment for local testing.
+
+## Tests
+
+```powershell
+dotnet test LogiTrack.sln
+```
+
+## Version control
+
+`.gitignore` excludes build output, local database files, user secrets, and other machine-specific artifacts.
