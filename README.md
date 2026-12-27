@@ -18,7 +18,7 @@ Orders record requested inventory. They do not reserve or deduct available stock
 | --- | --- |
 | Runtime | .NET 11 (`global.json` pins SDK 11.0.101) |
 | API | ASP.NET Core Web API with controllers |
-| Persistence | Entity Framework Core 11 with SQLite |
+| Persistence | Entity Framework Core 11 with SQLite as the durable source of truth |
 | Authentication | ASP.NET Core Identity and JWT bearer tokens |
 | Authorization | Role-based access and order ownership checks |
 | Caching | `IMemoryCache` for `GET /api/inventory` |
@@ -49,7 +49,8 @@ LogiTrack/
 │   ├── 04-Authentication.md       Identity, JWT login, and test results
 │   ├── 05-Authorization.md        Roles, ownership, and access policy
 │   ├── 06-Caching.md              Cache expiration, invalidation, and limits
-│   └── 07-Query-Optimization.md   Query review, changes, and trade-offs
+│   ├── 07-Query-Optimization.md   Query review, changes, and trade-offs
+│   └── 08-State-Persistence.md    Durable SQLite state and restart verification
 ├── benchmarks/
 │   ├── 01-Caching-Performance.md  Measured inventory timings before and after caching
 │   └── 02-Query-Performance.md    Measured query counts and timings
@@ -133,6 +134,7 @@ Persistence and API tests use isolated temporary SQLite databases.
 - [Caching performance](benchmarks/01-Caching-Performance.md)
 - [Query optimization](docs/07-Query-Optimization.md)
 - [Query performance](benchmarks/02-Query-Performance.md)
+- [State persistence](docs/08-State-Persistence.md)
 
 ## Version control
 
