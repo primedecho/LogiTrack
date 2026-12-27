@@ -1,12 +1,12 @@
 # LogiTrack
 
-LogiTrack is an ASP.NET Core order management API. This repository currently contains the solution skeleton only. Application endpoints, persistence, and domain behavior will be added in later stages.
+LogiTrack is an ASP.NET Core order management API. Activity 1 adds inventory and order models, an `OrderItem` relationship, in-memory business services, NUnit tests, and design notes. HTTP endpoints and a database are not part of this stage.
 
 Public repository: [https://github.com/primedecho/LogiTrack](https://github.com/primedecho/LogiTrack)
 
 ## Current status
 
-The solution builds and the API runs locally. Controllers are enabled, OpenAPI is generated, and Swagger UI is available in Development. No order-management functionality is implemented yet.
+The solution builds and the API runs locally. Controllers are enabled, OpenAPI is generated, and Swagger UI is available in Development. Inventory and order business logic is implemented in models and services. REST controllers for those models are not added yet.
 
 ## Technologies
 
@@ -24,11 +24,14 @@ LogiTrack/
 ├── LogiTrack.sln
 ├── LogiTrack.Api/                 ASP.NET Core Web API
 │   ├── Controllers/               Controller endpoints (empty until later stages)
+│   ├── Models/                    InventoryItem, Order, OrderItem
+│   ├── Services/                  In-memory inventory and order services
 │   ├── Properties/
 │   ├── Program.cs
 │   └── appsettings*.json
 ├── LogiTrack.Tests/               NUnit test project
-├── docs/                          Design and testing notes
+├── docs/
+│   └── 01-Business-Logic.md       Activity 1 models, relationships, and rules
 ├── benchmarks/                    Performance measurements
 ├── submission/                    Course submission artifacts
 ├── global.json
@@ -66,6 +69,10 @@ OpenAPI and Swagger UI are enabled in the Development environment for local test
 ```powershell
 dotnet test LogiTrack.sln
 ```
+
+## Documentation
+
+- [Activity 1: Business Logic and Data Modeling](docs/01-Business-Logic.md)
 
 ## Version control
 

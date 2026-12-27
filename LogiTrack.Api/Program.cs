@@ -1,7 +1,11 @@
+using LogiTrack.Api.Services;
+
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddControllers();
 builder.Services.AddOpenApi();
+builder.Services.AddSingleton<InventoryService>();
+builder.Services.AddSingleton<OrderService>();
 
 var app = builder.Build();
 

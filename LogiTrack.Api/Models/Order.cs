@@ -1,0 +1,132 @@
+using System.Globalization;
+
+namespace LogiTrack.Api.Models;
+
+/// <summary>
+/// Customer order. Inventory items are referenced through <see cref="OrderItem"/> records
+/// so the same stock record can appear on more than one order.
+/// </summary>
+public class Order
+{
+    private int _orderId;
+    private string _customerName = string.Empty;
+    private DateTime _datePlaced;
+    private readonly List<OrderItem> _orderItems = [];
+
+    public Order()
+    {
+    }
+
+    public Order(int orderId, string customerName, DateTime datePlaced)
+    {
+        OrderId = orderId;
+        CustomerName = customerName;
+        DatePlaced = datePlaced;
+    }
+
+    public int OrderId
+    {
+        get => _orderId;
+        set
+        {
+            if (value <= 0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(OrderId), "OrderId must be greater than 0.");
+            }
+
+            _orderId = value;
+        }
+    }
+
+    public string CustomerName
+    {
+        get => _customerName;
+        set
+        {
+            if (string.IsNullOrWhiteSpace(value))
+            {
+                throw new ArgumentException("CustomerName is required.", nameof(CustomerName));
+            }
+
+            _customerName = value.Trim();
+        }
+    }
+
+    public DateTime DatePlaced
+    {
+        get => _datePlaced;
+        set
+        {
+            if (value == default)
+            {
+                throw new ArgumentException("DatePlaced is required.", nameof(DatePlaced));
+            }
+
+            _datePlaced = value;
+        }
+    }
+
+    /// <summary>
+    /// Relationship records that store ordered quantities.
+    /// </summary>
+    public IReadOnlyList<OrderItem> OrderItems => _orderItems;
+
+    /// <summary>
+    /// Inventory records referenced by this order. The same instance can be shared across orders.
+    /// </summary>
+    public IReadOnlyList<InventoryItem> Items => _orderItems.Select(orderItem => orderItem.InventoryItem).ToList();
+
+    public void AddItem(InventoryItem item)
+    {
+        AddItem(item, 1);
+    }
+
+    public void AddItem(InventoryItem item, int quantity)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+
+        if (quantity <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(quantity), "Ordered quantity must be greater than 0.");
+        }
+
+        OrderItem? existing = _orderItems.FirstOrDefault(orderItem => orderItem.ItemId == item.ItemId);
+        int requestedTotal = quantity + (existing?.Quantity ?? 0);
+
+        if (requestedTotal > item.Quantity)
+        {
+            throw new InvalidOperationException(
+                $"Cannot order {requestedTotal} of item {item.ItemId}. Available stock is {item.Quantity}.");
+        }
+
+        if (existing is not null)
+        {
+            existing.Quantity = requestedTotal;
+            return;
+        }
+
+        _orderItems.Add(new OrderItem(this, item, quantity));
+    }
+
+    public void RemoveItem(int itemId)
+    {
+        if (itemId <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(itemId), "ItemId must be greater than 0.");
+        }
+
+        OrderItem? existing = _orderItems.FirstOrDefault(orderItem => orderItem.ItemId == itemId);
+        if (existing is null)
+        {
+            throw new InvalidOperationException($"Item {itemId} is not on order {OrderId}.");
+        }
+
+        _orderItems.Remove(existing);
+    }
+
+    public string GetOrderSummary()
+    {
+        string placed = DatePlaced.ToString("M/d/yyyy", CultureInfo.InvariantCulture);
+        return $"Order #{OrderId} for {CustomerName} | Items: {OrderItems.Count} | Placed: {placed}";
+    }
+}

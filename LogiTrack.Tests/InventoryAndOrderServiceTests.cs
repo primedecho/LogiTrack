@@ -1,0 +1,84 @@
+using LogiTrack.Api.Models;
+using LogiTrack.Api.Services;
+
+namespace LogiTrack.Tests;
+
+public class InventoryAndOrderServiceTests
+{
+    [Test]
+    public void Services_ShareOneInventoryRecordAcrossOrders()
+    {
+        var inventoryService = new InventoryService();
+        var orderService = new OrderService(inventoryService);
+
+        InventoryItem palletJack = inventoryService.CreateItem(1, "Pallet Jack", 12, "Warehouse A");
+        inventoryService.CreateItem(2, "Forklift", 4, "Warehouse B");
+
+        orderService.CreateOrder(1001, "Samir", new DateTime(2025, 4, 5));
+        orderService.CreateOrder(1002, "Alex", new DateTime(2025, 4, 6));
+        orderService.AddItem(1001, 1, 2);
+        orderService.AddItem(1001, 2, 1);
+        orderService.AddItem(1002, 1, 3);
+
+        Order samirOrder = orderService.GetById(1001);
+        Order alexOrder = orderService.GetById(1002);
+
+        Assert.That(inventoryService.DisplayInfo(1), Is.EqualTo("Item: Pallet Jack | Quantity: 12 | Location: Warehouse A"));
+        Assert.That(orderService.GetOrderSummary(1001), Is.EqualTo("Order #1001 for Samir | Items: 2 | Placed: 4/5/2025"));
+        Assert.That(samirOrder.Items[0], Is.SameAs(palletJack));
+        Assert.That(alexOrder.Items[0], Is.SameAs(palletJack));
+        Assert.That(samirOrder.OrderItems[0].Quantity, Is.EqualTo(2));
+        Assert.That(alexOrder.OrderItems[0].Quantity, Is.EqualTo(3));
+        Assert.That(palletJack.Quantity, Is.EqualTo(12));
+    }
+
+    [Test]
+    public void InventoryService_RejectsDuplicateItemIds()
+    {
+        var inventoryService = new InventoryService();
+        inventoryService.CreateItem(1, "Pallet Jack", 12, "Warehouse A");
+
+        Assert.Throws<InvalidOperationException>(() =>
+            inventoryService.CreateItem(1, "Pallet Jack Copy", 4, "Warehouse B"));
+    }
+
+    [Test]
+    public void InventoryService_RejectsNullItem()
+    {
+        var inventoryService = new InventoryService();
+
+        Assert.Throws<ArgumentNullException>(() => inventoryService.AddItem(null!));
+    }
+
+    [Test]
+    public void OrderService_RejectsUnknownInventoryItem()
+    {
+        var inventoryService = new InventoryService();
+        var orderService = new OrderService(inventoryService);
+        orderService.CreateOrder(1001, "Samir", new DateTime(2025, 4, 5));
+
+        Assert.Throws<InvalidOperationException>(() => orderService.AddItem(1001, 99, 1));
+    }
+
+    [Test]
+    public void OrderService_RejectsNullInventoryService()
+    {
+        Assert.Throws<ArgumentNullException>(() => new OrderService(null!));
+    }
+
+    [Test]
+    public void OrderService_RemoveItem_UpdatesTheOrderSummary()
+    {
+        var inventoryService = new InventoryService();
+        var orderService = new OrderService(inventoryService);
+        inventoryService.CreateItem(1, "Pallet Jack", 12, "Warehouse A");
+        inventoryService.CreateItem(2, "Forklift", 4, "Warehouse B");
+        orderService.CreateOrder(1001, "Samir", new DateTime(2025, 4, 5));
+        orderService.AddItem(1001, 1);
+        orderService.AddItem(1001, 2);
+
+        orderService.RemoveItem(1001, 2);
+
+        Assert.That(orderService.GetOrderSummary(1001), Is.EqualTo("Order #1001 for Samir | Items: 1 | Placed: 4/5/2025"));
+    }
+}
