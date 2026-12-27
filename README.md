@@ -1,14 +1,16 @@
 # LogiTrack
 
-LogiTrack is an ASP.NET Core order management API. The current stage stores inventory and orders in SQLite and exposes REST endpoints for listing, creating, and deleting those records.
+LogiTrack is an ASP.NET Core order management API. The current stage stores inventory and orders in SQLite, exposes REST endpoints for those records, and adds ASP.NET Core Identity accounts with locally issued JWT access tokens.
 
 Public repository: [https://github.com/primedecho/LogiTrack](https://github.com/primedecho/LogiTrack)
 
 ## Current status
 
-The solution builds and the API runs locally. Controllers are enabled, OpenAPI is generated, and Swagger UI is available in Development. On startup the API applies the `InitialCreate` migration and seeds sample inventory and orders into a local SQLite database.
+The solution builds and the API runs locally. Controllers are enabled, OpenAPI is generated, and Swagger UI is available in Development. On startup the API applies migrations, including `AddIdentity`, and seeds sample inventory and orders into a local SQLite database.
 
 Orders record requested inventory. They do not reserve or deduct available stock.
+
+`POST /api/auth/register` creates an account. `POST /api/auth/login` returns a JWT. Inventory and order endpoints remain public in this stage. The local JWT issuer is an educational example, not a production OAuth or OpenID Connect identity provider.
 
 ## Technologies
 
@@ -17,6 +19,7 @@ Orders record requested inventory. They do not reserve or deduct available stock
 | Runtime | .NET 11 (`global.json` pins SDK 11.0.101) |
 | API | ASP.NET Core Web API with controllers |
 | Persistence | Entity Framework Core 11 with SQLite |
+| Authentication | ASP.NET Core Identity and JWT bearer tokens |
 | API documentation | `Microsoft.AspNetCore.OpenApi` and Swagger UI |
 | Tests | NUnit and `Microsoft.AspNetCore.Mvc.Testing` |
 
@@ -26,12 +29,12 @@ Orders record requested inventory. They do not reserve or deduct available stock
 LogiTrack/
 ├── LogiTrack.sln
 ├── LogiTrack.Api/                 ASP.NET Core Web API
-│   ├── Controllers/               Inventory and order endpoints
+│   ├── Controllers/               Inventory, order, and auth endpoints
 │   ├── Data/                      LogiTrackContext, seeder, migrations
 │   ├── Dtos/                      Request and response contracts
 │   ├── Exceptions/                API error mapping
-│   ├── Models/                    InventoryItem, Order, OrderItem
-│   ├── Services/                  Inventory and order services
+│   ├── Models/                    InventoryItem, Order, OrderItem, ApplicationUser
+│   ├── Services/                  Inventory, order, and authentication services
 │   ├── Properties/
 │   ├── Program.cs
 │   └── appsettings*.json
@@ -39,7 +42,8 @@ LogiTrack/
 ├── docs/
 │   ├── 01-Business-Logic.md       Models, relationships, and rules
 │   ├── 02-Database.md             EF Core, migrations, and relationships
-│   └── 03-API-Controllers.md      Endpoint documentation and test results
+│   ├── 03-API-Controllers.md      Endpoint documentation and test results
+│   └── 04-Authentication.md       Identity, JWT login, and test results
 ├── benchmarks/                    Performance measurements
 ├── submission/                    Course submission artifacts
 ├── global.json
@@ -58,26 +62,39 @@ dotnet restore LogiTrack.sln
 dotnet build LogiTrack.sln
 ```
 
+## Configure the local JWT signing key
+
+The signing key is not stored in `appsettings.json`. Set it with User Secrets before running the API:
+
+```powershell
+dotnet user-secrets set "Jwt:SigningKey" "<at-least-32-character-secret>" --project LogiTrack.Api
+```
+
+You can also set the environment variable `Jwt__SigningKey`.
+
 ## Run the API
 
 ```powershell
-dotnet run --project LogiTrack.Api --launch-profile http
+dotnet run --project LogiTrack.Api --launch-profile https
 ```
 
 The first run creates `LogiTrack.Api/App_Data/logitrack.db`, applies migrations, and seeds sample data. That database file is local and is not committed.
 
 Local URLs:
 
-- API: [http://localhost:5110](http://localhost:5110)
-- OpenAPI document: [http://localhost:5110/openapi/v1.json](http://localhost:5110/openapi/v1.json)
-- Swagger UI: [http://localhost:5110/swagger](http://localhost:5110/swagger)
+- API: [https://localhost:7198](https://localhost:7198)
+- OpenAPI document: [https://localhost:7198/openapi/v1.json](https://localhost:7198/openapi/v1.json)
+- Swagger UI: [https://localhost:7198/swagger](https://localhost:7198/swagger)
 
-OpenAPI and Swagger UI are enabled in the Development environment for local testing.
+HTTP requests to `http://localhost:5110` redirect to HTTPS when the `https` profile is used. OpenAPI and Swagger UI are enabled in the Development environment for local testing.
 
 ## Endpoints
 
 | Method | Path | Purpose |
 | --- | --- | --- |
+| `POST` | `/api/auth/register` | Register a user account |
+| `POST` | `/api/auth/login` | Authenticate and return a JWT access token |
+| `GET` | `/api/auth/me` | Return the authenticated user |
 | `GET` | `/api/inventory` | List inventory items |
 | `POST` | `/api/inventory` | Create an inventory item |
 | `DELETE` | `/api/inventory/{id}` | Delete an unreferenced inventory item |
@@ -99,6 +116,7 @@ Persistence and API tests use isolated temporary SQLite databases.
 - [Business logic and data modeling](docs/01-Business-Logic.md)
 - [Entity Framework Core and SQLite](docs/02-Database.md)
 - [API controllers](docs/03-API-Controllers.md)
+- [Authentication](docs/04-Authentication.md)
 
 ## Version control
 

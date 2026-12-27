@@ -108,7 +108,7 @@ Both orders reference inventory item 1. Ordered quantities stay on `OrderItems`.
 
 ## Tests
 
-Automated tests do not use `App_Data/logitrack.db`. Each persistence test creates a unique SQLite file under the temporary directory, applies `InitialCreate`, and deletes the file afterwards.
+Automated tests do not use `App_Data/logitrack.db`. Each persistence test creates a unique SQLite file under the temporary directory, applies pending migrations, and deletes the file afterwards.
 
 Those tests verify that:
 
