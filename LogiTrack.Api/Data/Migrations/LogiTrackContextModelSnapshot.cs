@@ -15,7 +15,7 @@ partial class LogiTrackContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261227154201_AddIdentity";
+    public override string LastMigrationId => "20261227154629_AddOrderOwnership";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -127,7 +127,13 @@ partial class LogiTrackContextModelSnapshot : ModelSnapshot
                 b.Property<DateTime>("DatePlaced")
                     .HasColumnType("TEXT");
 
+                b.Property<string>("UserId")
+                    .HasMaxLength(450)
+                    .HasColumnType("TEXT");
+
                 b.HasKey("OrderId");
+
+                b.HasIndex("UserId");
 
                 b.ToTable("Orders", t =>
                     {
@@ -282,6 +288,14 @@ partial class LogiTrackContextModelSnapshot : ModelSnapshot
                 b.HasKey("UserId", "LoginProvider", "Name");
 
                 b.ToTable("AspNetUserTokens");
+            });
+
+        modelBuilder.Entity("LogiTrack.Api.Models.Order", b =>
+            {
+                b.HasOne("LogiTrack.Api.Models.ApplicationUser", null)
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Restrict);
             });
 
         modelBuilder.Entity("LogiTrack.Api.Models.OrderItem", b =>

@@ -4,7 +4,7 @@ This stage adds user accounts and JWT access tokens to the LogiTrack API. ASP.NE
 
 The locally issued JWT implementation is an educational example. It is not a replacement for a production OAuth or OpenID Connect identity provider.
 
-Inventory and order endpoints remain public in this stage so existing catalog workflows can still be exercised. `GET /api/auth/me` is the protected probe used to verify bearer tokens.
+`GET /api/auth/me` is the protected probe used to verify bearer tokens. Authorization for inventory and order routes is documented in [05-Authorization.md](05-Authorization.md).
 
 ## Identity and the database context
 

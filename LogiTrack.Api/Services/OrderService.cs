@@ -27,6 +27,22 @@ public class OrderService
             .ToListAsync(cancellationToken);
     }
 
+    public async Task<IReadOnlyCollection<Order>> GetAccessibleOrdersAsync(
+        string userId,
+        bool isManager,
+        CancellationToken cancellationToken = default)
+    {
+        IQueryable<Order> query = QueryOrders();
+        if (!isManager)
+        {
+            query = query.Where(order => order.UserId == userId);
+        }
+
+        return await query
+            .OrderBy(order => order.OrderId)
+            .ToListAsync(cancellationToken);
+    }
+
     public async Task<Order> GetByIdAsync(int orderId, CancellationToken cancellationToken = default)
     {
         if (orderId <= 0)
@@ -42,6 +58,17 @@ public class OrderService
             throw new NotFoundException($"Order {orderId} was not found.");
         }
 
+        return order;
+    }
+
+    public async Task<Order> GetAccessibleOrderAsync(
+        int orderId,
+        string userId,
+        bool isManager,
+        CancellationToken cancellationToken = default)
+    {
+        Order order = await GetByIdAsync(orderId, cancellationToken);
+        EnsureCanAccess(order, userId, isManager);
         return order;
     }
 
@@ -62,10 +89,18 @@ public class OrderService
         return order;
     }
 
-    public async Task<Order> CreateOrderAsync(CreateOrderRequest request, CancellationToken cancellationToken = default)
+    public async Task<Order> CreateOrderAsync(
+        CreateOrderRequest request,
+        string userId,
+        CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(request.Items);
+
+        if (string.IsNullOrWhiteSpace(userId))
+        {
+            throw new ArgumentException("An authenticated user is required to create an order.", nameof(userId));
+        }
 
         if (request.Items.Count == 0)
         {
@@ -84,7 +119,7 @@ public class OrderService
         }
 
         DateTime datePlaced = request.DatePlaced ?? DateTime.UtcNow;
-        var order = new Order(orderId, request.CustomerName, datePlaced);
+        var order = new Order(orderId, request.CustomerName, datePlaced, userId);
 
         foreach (CreateOrderItemRequest line in request.Items)
         {
@@ -130,10 +165,35 @@ public class OrderService
         await _context.SaveChangesAsync(cancellationToken);
     }
 
+    public async Task DeleteAccessibleOrderAsync(
+        int orderId,
+        string userId,
+        bool isManager,
+        CancellationToken cancellationToken = default)
+    {
+        Order order = await GetAccessibleOrderAsync(orderId, userId, isManager, cancellationToken);
+        _context.Orders.Remove(order);
+        await _context.SaveChangesAsync(cancellationToken);
+    }
+
     public async Task<string> GetOrderSummaryAsync(int orderId, CancellationToken cancellationToken = default)
     {
         Order order = await GetByIdAsync(orderId, cancellationToken);
         return order.GetOrderSummary();
+    }
+
+    private static void EnsureCanAccess(Order order, string userId, bool isManager)
+    {
+        if (isManager)
+        {
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(order.UserId) ||
+            !string.Equals(order.UserId, userId, StringComparison.Ordinal))
+        {
+            throw new ForbiddenException("You do not have access to this order.");
+        }
     }
 
     private IQueryable<Order> QueryOrders()

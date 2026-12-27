@@ -31,6 +31,7 @@ if (string.IsNullOrWhiteSpace(jwtOptions.Issuer)
 }
 
 builder.Services.Configure<JwtOptions>(builder.Configuration.GetSection(JwtOptions.SectionName));
+builder.Services.Configure<ManagerOptions>(builder.Configuration.GetSection(ManagerOptions.SectionName));
 builder.Services.AddControllers()
     .AddJsonOptions(options =>
     {
@@ -92,6 +93,7 @@ builder.Services.AddAuthentication(options =>
             ValidIssuer = jwtOptions.Issuer,
             ValidAudience = jwtOptions.Audience,
             IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtOptions.SigningKey)),
+            RoleClaimType = System.Security.Claims.ClaimTypes.Role,
             ClockSkew = TimeSpan.FromMinutes(1)
         };
     });
@@ -108,6 +110,7 @@ using (IServiceScope scope = app.Services.CreateScope())
     LogiTrackContext context = scope.ServiceProvider.GetRequiredService<LogiTrackContext>();
     context.Database.Migrate();
     DatabaseSeeder.Seed(context);
+    await IdentitySeeder.SeedAsync(scope.ServiceProvider);
 }
 
 app.UseExceptionHandler();

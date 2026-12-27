@@ -13,6 +13,7 @@ public sealed class ApiExceptionHandler : IExceptionHandler
         (int statusCode, string title) = exception switch
         {
             NotFoundException => (StatusCodes.Status404NotFound, "Resource not found"),
+            ForbiddenException => (StatusCodes.Status403Forbidden, "Forbidden"),
             ConflictException => (StatusCodes.Status409Conflict, "Conflict"),
             ArgumentException => (StatusCodes.Status400BadRequest, "Invalid request"),
             InvalidOperationException => (StatusCodes.Status400BadRequest, "Invalid request"),

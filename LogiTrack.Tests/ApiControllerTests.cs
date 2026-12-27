@@ -1,25 +1,20 @@
 using System.Net;
 using System.Net.Http.Json;
-using System.Text.Json;
 using LogiTrack.Api.Dtos;
 
 namespace LogiTrack.Tests;
 
 public class ApiControllerTests
 {
-    private static readonly JsonSerializerOptions JsonOptions = new()
-    {
-        PropertyNameCaseInsensitive = true
-    };
-
     [Test]
     public async Task GetInventory_ReturnsSeededItems()
     {
         await using var factory = new LogiTrackApiFactory();
         using HttpClient client = factory.CreateClient();
+        await AuthTestHelper.AuthenticateAsUserAsync(client);
 
         HttpResponseMessage response = await client.GetAsync("/api/inventory");
-        List<InventoryItemResponse>? items = await response.Content.ReadFromJsonAsync<List<InventoryItemResponse>>(JsonOptions);
+        List<InventoryItemResponse>? items = await response.Content.ReadFromJsonAsync<List<InventoryItemResponse>>(AuthTestHelper.JsonOptions);
 
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
         Assert.That(items, Is.Not.Null);
@@ -33,6 +28,7 @@ public class ApiControllerTests
     {
         await using var factory = new LogiTrackApiFactory();
         using HttpClient client = factory.CreateClient();
+        await AuthTestHelper.AuthenticateAsManagerAsync(client);
 
         HttpResponseMessage response = await client.PostAsJsonAsync("/api/inventory", new CreateInventoryItemRequest
         {
@@ -41,7 +37,7 @@ public class ApiControllerTests
             Quantity = 3,
             Location = "Warehouse A"
         });
-        InventoryItemResponse? created = await response.Content.ReadFromJsonAsync<InventoryItemResponse>(JsonOptions);
+        InventoryItemResponse? created = await response.Content.ReadFromJsonAsync<InventoryItemResponse>(AuthTestHelper.JsonOptions);
 
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Created));
         Assert.That(response.Headers.Location?.ToString(), Is.EqualTo("/api/inventory/20"));
@@ -54,6 +50,7 @@ public class ApiControllerTests
     {
         await using var factory = new LogiTrackApiFactory();
         using HttpClient client = factory.CreateClient();
+        await AuthTestHelper.AuthenticateAsManagerAsync(client);
 
         HttpResponseMessage response = await client.PostAsJsonAsync("/api/inventory", new
         {
@@ -70,6 +67,7 @@ public class ApiControllerTests
     {
         await using var factory = new LogiTrackApiFactory();
         using HttpClient client = factory.CreateClient();
+        await AuthTestHelper.AuthenticateAsManagerAsync(client);
 
         await client.PostAsJsonAsync("/api/inventory", new CreateInventoryItemRequest
         {
@@ -81,7 +79,7 @@ public class ApiControllerTests
 
         HttpResponseMessage deleteResponse = await client.DeleteAsync("/api/inventory/21");
         HttpResponseMessage listResponse = await client.GetAsync("/api/inventory");
-        List<InventoryItemResponse>? items = await listResponse.Content.ReadFromJsonAsync<List<InventoryItemResponse>>(JsonOptions);
+        List<InventoryItemResponse>? items = await listResponse.Content.ReadFromJsonAsync<List<InventoryItemResponse>>(AuthTestHelper.JsonOptions);
 
         Assert.That(deleteResponse.StatusCode, Is.EqualTo(HttpStatusCode.NoContent));
         Assert.That(items!.Any(item => item.ItemId == 21), Is.False);
@@ -92,6 +90,7 @@ public class ApiControllerTests
     {
         await using var factory = new LogiTrackApiFactory();
         using HttpClient client = factory.CreateClient();
+        await AuthTestHelper.AuthenticateAsManagerAsync(client);
 
         HttpResponseMessage response = await client.DeleteAsync("/api/inventory/1");
         string body = await response.Content.ReadAsStringAsync();
@@ -105,6 +104,7 @@ public class ApiControllerTests
     {
         await using var factory = new LogiTrackApiFactory();
         using HttpClient client = factory.CreateClient();
+        await AuthTestHelper.AuthenticateAsManagerAsync(client);
 
         HttpResponseMessage response = await client.DeleteAsync("/api/inventory/99");
 
@@ -116,9 +116,10 @@ public class ApiControllerTests
     {
         await using var factory = new LogiTrackApiFactory();
         using HttpClient client = factory.CreateClient();
+        await AuthTestHelper.AuthenticateAsManagerAsync(client);
 
         HttpResponseMessage response = await client.GetAsync("/api/orders");
-        List<OrderResponse>? orders = await response.Content.ReadFromJsonAsync<List<OrderResponse>>(JsonOptions);
+        List<OrderResponse>? orders = await response.Content.ReadFromJsonAsync<List<OrderResponse>>(AuthTestHelper.JsonOptions);
 
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
         Assert.That(orders, Is.Not.Null);
@@ -133,9 +134,10 @@ public class ApiControllerTests
     {
         await using var factory = new LogiTrackApiFactory();
         using HttpClient client = factory.CreateClient();
+        await AuthTestHelper.AuthenticateAsManagerAsync(client);
 
         HttpResponseMessage response = await client.GetAsync("/api/orders/1001");
-        OrderResponse? order = await response.Content.ReadFromJsonAsync<OrderResponse>(JsonOptions);
+        OrderResponse? order = await response.Content.ReadFromJsonAsync<OrderResponse>(AuthTestHelper.JsonOptions);
 
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
         Assert.That(order, Is.Not.Null);
@@ -150,6 +152,7 @@ public class ApiControllerTests
     {
         await using var factory = new LogiTrackApiFactory();
         using HttpClient client = factory.CreateClient();
+        await AuthTestHelper.AuthenticateAsUserAsync(client);
 
         HttpResponseMessage response = await client.GetAsync("/api/orders/9999");
 
@@ -161,6 +164,7 @@ public class ApiControllerTests
     {
         await using var factory = new LogiTrackApiFactory();
         using HttpClient client = factory.CreateClient();
+        await AuthTestHelper.AuthenticateAsUserAsync(client);
 
         HttpResponseMessage response = await client.PostAsJsonAsync("/api/orders", new CreateOrderRequest
         {
@@ -173,10 +177,10 @@ public class ApiControllerTests
                 new CreateOrderItemRequest { ItemId = 5, Quantity = 1 }
             ]
         });
-        OrderResponse? created = await response.Content.ReadFromJsonAsync<OrderResponse>(JsonOptions);
+        OrderResponse? created = await response.Content.ReadFromJsonAsync<OrderResponse>(AuthTestHelper.JsonOptions);
 
         HttpResponseMessage inventoryResponse = await client.GetAsync("/api/inventory");
-        List<InventoryItemResponse>? inventory = await inventoryResponse.Content.ReadFromJsonAsync<List<InventoryItemResponse>>(JsonOptions);
+        List<InventoryItemResponse>? inventory = await inventoryResponse.Content.ReadFromJsonAsync<List<InventoryItemResponse>>(AuthTestHelper.JsonOptions);
 
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Created));
         Assert.That(created, Is.Not.Null);
@@ -192,6 +196,7 @@ public class ApiControllerTests
     {
         await using var factory = new LogiTrackApiFactory();
         using HttpClient client = factory.CreateClient();
+        await AuthTestHelper.AuthenticateAsUserAsync(client);
 
         HttpResponseMessage response = await client.PostAsJsonAsync("/api/orders", new CreateOrderRequest
         {
@@ -207,6 +212,7 @@ public class ApiControllerTests
     {
         await using var factory = new LogiTrackApiFactory();
         using HttpClient client = factory.CreateClient();
+        await AuthTestHelper.AuthenticateAsUserAsync(client);
 
         HttpResponseMessage response = await client.PostAsJsonAsync("/api/orders", new
         {
@@ -222,11 +228,12 @@ public class ApiControllerTests
     {
         await using var factory = new LogiTrackApiFactory();
         using HttpClient client = factory.CreateClient();
+        await AuthTestHelper.AuthenticateAsManagerAsync(client);
 
         HttpResponseMessage deleteResponse = await client.DeleteAsync("/api/orders/1002");
         HttpResponseMessage getResponse = await client.GetAsync("/api/orders/1002");
         HttpResponseMessage inventoryResponse = await client.GetAsync("/api/inventory");
-        List<InventoryItemResponse>? inventory = await inventoryResponse.Content.ReadFromJsonAsync<List<InventoryItemResponse>>(JsonOptions);
+        List<InventoryItemResponse>? inventory = await inventoryResponse.Content.ReadFromJsonAsync<List<InventoryItemResponse>>(AuthTestHelper.JsonOptions);
 
         Assert.That(deleteResponse.StatusCode, Is.EqualTo(HttpStatusCode.NoContent));
         Assert.That(getResponse.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));

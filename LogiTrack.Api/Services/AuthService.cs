@@ -1,3 +1,4 @@
+using LogiTrack.Api.Configuration;
 using LogiTrack.Api.Dtos;
 using LogiTrack.Api.Exceptions;
 using LogiTrack.Api.Models;
@@ -10,17 +11,20 @@ public class AuthService
     public const string GenericLoginFailureMessage = "Invalid username or password.";
 
     private readonly UserManager<ApplicationUser> _userManager;
+    private readonly RoleManager<IdentityRole> _roleManager;
     private readonly SignInManager<ApplicationUser> _signInManager;
     private readonly JwtTokenService _jwtTokenService;
     private readonly ILogger<AuthService> _logger;
 
     public AuthService(
         UserManager<ApplicationUser> userManager,
+        RoleManager<IdentityRole> roleManager,
         SignInManager<ApplicationUser> signInManager,
         JwtTokenService jwtTokenService,
         ILogger<AuthService> logger)
     {
         _userManager = userManager;
+        _roleManager = roleManager;
         _signInManager = signInManager;
         _jwtTokenService = jwtTokenService;
         _logger = logger;
@@ -55,6 +59,14 @@ public class AuthService
             throw new ArgumentException(message);
         }
 
+        await EnsureRoleExistsAsync(AppRoles.User);
+        IdentityResult roleResult = await _userManager.AddToRoleAsync(user, AppRoles.User);
+        if (!roleResult.Succeeded)
+        {
+            await _userManager.DeleteAsync(user);
+            throw new InvalidOperationException("The account could not be assigned the User role.");
+        }
+
         _logger.LogInformation("Registered a new account for username {Username}.", user.UserName);
         return new RegisterResponse
         {
@@ -87,7 +99,8 @@ public class AuthService
             throw new UnauthorizedAccessException(GenericLoginFailureMessage);
         }
 
-        (string token, DateTime expiresAt) = _jwtTokenService.CreateToken(user);
+        IList<string> roles = await _userManager.GetRolesAsync(user);
+        (string token, DateTime expiresAt) = _jwtTokenService.CreateToken(user, roles);
         _logger.LogInformation("Login succeeded for username {Username}.", user.UserName);
 
         return new LoginResponse
@@ -116,5 +129,17 @@ public class AuthService
             Username = user.UserName ?? string.Empty,
             Email = user.Email ?? string.Empty
         };
+    }
+
+    private async Task EnsureRoleExistsAsync(string roleName)
+    {
+        if (!await _roleManager.RoleExistsAsync(roleName))
+        {
+            IdentityResult result = await _roleManager.CreateAsync(new IdentityRole(roleName));
+            if (!result.Succeeded)
+            {
+                throw new InvalidOperationException($"The {roleName} role could not be created.");
+            }
+        }
     }
 }

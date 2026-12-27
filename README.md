@@ -1,16 +1,16 @@
 # LogiTrack
 
-LogiTrack is an ASP.NET Core order management API. The current stage stores inventory and orders in SQLite, exposes REST endpoints for those records, and adds ASP.NET Core Identity accounts with locally issued JWT access tokens.
+LogiTrack is an ASP.NET Core order management API. The current stage stores inventory and orders in SQLite, exposes REST endpoints for those records, and protects those routes with ASP.NET Core Identity roles and JWT access tokens.
 
 Public repository: [https://github.com/primedecho/LogiTrack](https://github.com/primedecho/LogiTrack)
 
 ## Current status
 
-The solution builds and the API runs locally. Controllers are enabled, OpenAPI is generated, and Swagger UI is available in Development. On startup the API applies migrations, including `AddIdentity`, and seeds sample inventory and orders into a local SQLite database.
+The solution builds and the API runs locally. Controllers are enabled, OpenAPI is generated, and Swagger UI is available in Development. On startup the API applies migrations, including `AddIdentity` and `AddOrderOwnership`, seeds sample inventory and orders, and provisions a local Manager account when Manager secrets are configured.
 
 Orders record requested inventory. They do not reserve or deduct available stock.
 
-`POST /api/auth/register` creates an account. `POST /api/auth/login` returns a JWT. Inventory and order endpoints remain public in this stage. The local JWT issuer is an educational example, not a production OAuth or OpenID Connect identity provider.
+`POST /api/auth/register` creates a `User` account. `POST /api/auth/login` returns a JWT. Guests cannot access inventory or order endpoints. Ordinary users can view inventory and manage their own orders. Managers can manage inventory and access all orders. The local JWT issuer is an educational example, not a production OAuth or OpenID Connect identity provider.
 
 ## Technologies
 
@@ -20,6 +20,7 @@ Orders record requested inventory. They do not reserve or deduct available stock
 | API | ASP.NET Core Web API with controllers |
 | Persistence | Entity Framework Core 11 with SQLite |
 | Authentication | ASP.NET Core Identity and JWT bearer tokens |
+| Authorization | Role-based access and order ownership checks |
 | API documentation | `Microsoft.AspNetCore.OpenApi` and Swagger UI |
 | Tests | NUnit and `Microsoft.AspNetCore.Mvc.Testing` |
 
@@ -30,7 +31,7 @@ LogiTrack/
 ├── LogiTrack.sln
 ├── LogiTrack.Api/                 ASP.NET Core Web API
 │   ├── Controllers/               Inventory, order, and auth endpoints
-│   ├── Data/                      LogiTrackContext, seeder, migrations
+│   ├── Data/                      LogiTrackContext, seeders, migrations
 │   ├── Dtos/                      Request and response contracts
 │   ├── Exceptions/                API error mapping
 │   ├── Models/                    InventoryItem, Order, OrderItem, ApplicationUser
@@ -43,7 +44,8 @@ LogiTrack/
 │   ├── 01-Business-Logic.md       Models, relationships, and rules
 │   ├── 02-Database.md             EF Core, migrations, and relationships
 │   ├── 03-API-Controllers.md      Endpoint documentation and test results
-│   └── 04-Authentication.md       Identity, JWT login, and test results
+│   ├── 04-Authentication.md       Identity, JWT login, and test results
+│   └── 05-Authorization.md        Roles, ownership, and access policy
 ├── benchmarks/                    Performance measurements
 ├── submission/                    Course submission artifacts
 ├── global.json
@@ -62,15 +64,18 @@ dotnet restore LogiTrack.sln
 dotnet build LogiTrack.sln
 ```
 
-## Configure the local JWT signing key
+## Configure local secrets
 
-The signing key is not stored in `appsettings.json`. Set it with User Secrets before running the API:
+The JWT signing key and Manager credentials are not stored in `appsettings.json`. Set them with User Secrets before running the API:
 
 ```powershell
 dotnet user-secrets set "Jwt:SigningKey" "<at-least-32-character-secret>" --project LogiTrack.Api
+dotnet user-secrets set "Manager:Username" "<manager-username>" --project LogiTrack.Api
+dotnet user-secrets set "Manager:Email" "<manager-email>" --project LogiTrack.Api
+dotnet user-secrets set "Manager:Password" "<manager-password>" --project LogiTrack.Api
 ```
 
-You can also set the environment variable `Jwt__SigningKey`.
+The same values can be supplied with environment variables such as `Jwt__SigningKey` and `Manager__Password`.
 
 ## Run the API
 
@@ -96,12 +101,12 @@ HTTP requests to `http://localhost:5110` redirect to HTTPS when the `https` prof
 | `POST` | `/api/auth/login` | Authenticate and return a JWT access token |
 | `GET` | `/api/auth/me` | Return the authenticated user |
 | `GET` | `/api/inventory` | List inventory items |
-| `POST` | `/api/inventory` | Create an inventory item |
-| `DELETE` | `/api/inventory/{id}` | Delete an unreferenced inventory item |
-| `GET` | `/api/orders` | List orders |
-| `GET` | `/api/orders/{id}` | Get one order with its items |
-| `POST` | `/api/orders` | Create an order with multiple items |
-| `DELETE` | `/api/orders/{id}` | Delete an order |
+| `POST` | `/api/inventory` | Create an inventory item (`Manager`) |
+| `DELETE` | `/api/inventory/{id}` | Delete an unreferenced inventory item (`Manager`) |
+| `GET` | `/api/orders` | List accessible orders |
+| `GET` | `/api/orders/{id}` | Get one accessible order with its items |
+| `POST` | `/api/orders` | Create an order owned by the authenticated user |
+| `DELETE` | `/api/orders/{id}` | Delete an accessible order |
 
 ## Tests
 
@@ -117,6 +122,7 @@ Persistence and API tests use isolated temporary SQLite databases.
 - [Entity Framework Core and SQLite](docs/02-Database.md)
 - [API controllers](docs/03-API-Controllers.md)
 - [Authentication](docs/04-Authentication.md)
+- [Authorization](docs/05-Authorization.md)
 
 ## Version control
 

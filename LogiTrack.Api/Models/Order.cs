@@ -11,17 +11,19 @@ public class Order
     private int _orderId;
     private string _customerName = string.Empty;
     private DateTime _datePlaced;
+    private string? _userId;
     private readonly List<OrderItem> _orderItems = [];
 
     public Order()
     {
     }
 
-    public Order(int orderId, string customerName, DateTime datePlaced)
+    public Order(int orderId, string customerName, DateTime datePlaced, string? userId = null)
     {
         OrderId = orderId;
         CustomerName = customerName;
         DatePlaced = datePlaced;
+        UserId = userId;
     }
 
     public int OrderId
@@ -64,6 +66,15 @@ public class Order
 
             _datePlaced = value;
         }
+    }
+
+    /// <summary>
+    /// Identity user that owns this order. Seeded sample orders may be unowned.
+    /// </summary>
+    public string? UserId
+    {
+        get => _userId;
+        set => _userId = string.IsNullOrWhiteSpace(value) ? null : value.Trim();
     }
 
     /// <summary>

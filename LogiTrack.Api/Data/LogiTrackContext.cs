@@ -47,6 +47,12 @@ public class LogiTrackContext : IdentityDbContext<ApplicationUser>
             entity.Property(order => order.OrderId).ValueGeneratedNever();
             entity.Property(order => order.CustomerName).IsRequired().HasMaxLength(100);
             entity.Property(order => order.DatePlaced).IsRequired();
+            entity.Property(order => order.UserId).HasMaxLength(450);
+            entity.HasIndex(order => order.UserId);
+            entity.HasOne<ApplicationUser>()
+                .WithMany()
+                .HasForeignKey(order => order.UserId)
+                .OnDelete(DeleteBehavior.Restrict);
             entity.Ignore(order => order.Items);
 
             entity.HasMany(order => order.OrderItems)

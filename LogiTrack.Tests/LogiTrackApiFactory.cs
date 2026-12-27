@@ -6,6 +6,9 @@ namespace LogiTrack.Tests;
 internal sealed class LogiTrackApiFactory : WebApplicationFactory<Program>
 {
     internal const string TestJwtSigningKey = "LogiTrackTestSigningKey_AtLeast32Chars!";
+    internal const string TestManagerUsername = "manager.ops";
+    internal const string TestManagerEmail = "manager.ops@example.com";
+    internal const string TestManagerPassword = "Warehouse!2026";
 
     private readonly string _directory;
 
@@ -25,6 +28,9 @@ internal sealed class LogiTrackApiFactory : WebApplicationFactory<Program>
         builder.UseSetting("Jwt:Audience", "LogiTrack.Api");
         builder.UseSetting("Jwt:SigningKey", TestJwtSigningKey);
         builder.UseSetting("Jwt:ExpiresMinutes", "60");
+        builder.UseSetting("Manager:Username", TestManagerUsername);
+        builder.UseSetting("Manager:Email", TestManagerEmail);
+        builder.UseSetting("Manager:Password", TestManagerPassword);
         builder.UseEnvironment("Development");
     }
 
