@@ -65,8 +65,7 @@ public class InventoryService
         }
 
         _logger?.LogInformation("Inventory cache miss.");
-        IReadOnlyCollection<InventoryItem> items = await QueryInventoryAsync(cancellationToken);
-        List<InventoryItemResponse> responses = items.Select(DtoMapper.ToResponse).ToList();
+        List<InventoryItemResponse> responses = await QueryInventoryResponsesAsync(cancellationToken);
 
         if (_cache is not null)
         {
@@ -189,6 +188,23 @@ public class InventoryService
         return await _context.InventoryItems
             .AsNoTracking()
             .OrderBy(item => item.ItemId)
+            .ToListAsync(cancellationToken);
+    }
+
+    private async Task<List<InventoryItemResponse>> QueryInventoryResponsesAsync(CancellationToken cancellationToken)
+    {
+        _logger?.LogInformation("Inventory database query executed.");
+        return await _context.InventoryItems
+            .AsNoTracking()
+            .OrderBy(item => item.ItemId)
+            .Select(item => new InventoryItemResponse
+            {
+                ItemId = item.ItemId,
+                Name = item.Name,
+                Quantity = item.Quantity,
+                Location = item.Location,
+                DisplayInfo = "Item: " + item.Name + " | Quantity: " + item.Quantity + " | Location: " + item.Location
+            })
             .ToListAsync(cancellationToken);
     }
 

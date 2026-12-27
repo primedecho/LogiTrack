@@ -1,3 +1,4 @@
+using System.Globalization;
 using LogiTrack.Api.Data;
 using LogiTrack.Api.Dtos;
 using LogiTrack.Api.Exceptions;
@@ -23,24 +24,23 @@ public class OrderService
     public async Task<IReadOnlyCollection<Order>> GetAllAsync(CancellationToken cancellationToken = default)
     {
         return await QueryOrders()
+            .AsNoTracking()
             .OrderBy(order => order.OrderId)
             .ToListAsync(cancellationToken);
     }
 
-    public async Task<IReadOnlyCollection<Order>> GetAccessibleOrdersAsync(
+    public async Task<IReadOnlyList<OrderResponse>> GetAccessibleOrdersAsync(
         string userId,
         bool isManager,
         CancellationToken cancellationToken = default)
     {
-        IQueryable<Order> query = QueryOrders();
+        IQueryable<Order> query = _context.Orders.AsNoTracking();
         if (!isManager)
         {
             query = query.Where(order => order.UserId == userId);
         }
 
-        return await query
-            .OrderBy(order => order.OrderId)
-            .ToListAsync(cancellationToken);
+        return await ProjectOrders(query.OrderBy(order => order.OrderId), cancellationToken);
     }
 
     public async Task<Order> GetByIdAsync(int orderId, CancellationToken cancellationToken = default)
@@ -61,15 +61,47 @@ public class OrderService
         return order;
     }
 
-    public async Task<Order> GetAccessibleOrderAsync(
+    public async Task<OrderResponse> GetAccessibleOrderAsync(
         int orderId,
         string userId,
         bool isManager,
         CancellationToken cancellationToken = default)
     {
-        Order order = await GetByIdAsync(orderId, cancellationToken);
-        EnsureCanAccess(order, userId, isManager);
-        return order;
+        if (orderId <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(orderId), "OrderId must be greater than 0.");
+        }
+
+        var order = await _context.Orders
+            .AsNoTracking()
+            .Where(existing => existing.OrderId == orderId)
+            .Select(existing => new
+            {
+                existing.OrderId,
+                existing.CustomerName,
+                existing.DatePlaced,
+                existing.UserId,
+                Items = existing.OrderItems
+                    .OrderBy(orderItem => orderItem.ItemId)
+                    .Select(orderItem => new OrderItemResponse
+                    {
+                        ItemId = orderItem.ItemId,
+                        Name = orderItem.InventoryItem!.Name,
+                        OrderedQuantity = orderItem.Quantity,
+                        AvailableQuantity = orderItem.InventoryItem.Quantity,
+                        Location = orderItem.InventoryItem.Location
+                    })
+                    .ToList()
+            })
+            .FirstOrDefaultAsync(cancellationToken);
+
+        if (order is null)
+        {
+            throw new NotFoundException($"Order {orderId} was not found.");
+        }
+
+        EnsureCanAccess(order.UserId, userId, isManager);
+        return ToResponse(order.OrderId, order.CustomerName, order.DatePlaced, order.Items);
     }
 
     public async Task<Order> CreateOrderAsync(
@@ -89,7 +121,7 @@ public class OrderService
         return order;
     }
 
-    public async Task<Order> CreateOrderAsync(
+    public async Task<OrderResponse> CreateOrderAsync(
         CreateOrderRequest request,
         string userId,
         CancellationToken cancellationToken = default)
@@ -120,16 +152,23 @@ public class OrderService
 
         DateTime datePlaced = request.DatePlaced ?? DateTime.UtcNow;
         var order = new Order(orderId, request.CustomerName, datePlaced, userId);
+        Dictionary<int, InventoryItem> inventoryItems = await LoadInventoryItemsAsync(
+            request.Items.Select(item => item.ItemId),
+            cancellationToken);
 
         foreach (CreateOrderItemRequest line in request.Items)
         {
-            InventoryItem item = await GetInventoryItemAsync(line.ItemId, cancellationToken);
+            if (!inventoryItems.TryGetValue(line.ItemId, out InventoryItem? item))
+            {
+                throw new NotFoundException($"Inventory item {line.ItemId} was not found.");
+            }
+
             order.AddItem(item, line.Quantity);
         }
 
         _context.Orders.Add(order);
         await _context.SaveChangesAsync(cancellationToken);
-        return await GetByIdAsync(order.OrderId, cancellationToken);
+        return DtoMapper.ToResponse(order);
     }
 
     public async Task AddItemAsync(
@@ -160,7 +199,7 @@ public class OrderService
 
     public async Task DeleteOrderAsync(int orderId, CancellationToken cancellationToken = default)
     {
-        Order order = await GetByIdAsync(orderId, cancellationToken);
+        Order order = await GetTrackedOrderAsync(orderId, cancellationToken);
         _context.Orders.Remove(order);
         await _context.SaveChangesAsync(cancellationToken);
     }
@@ -171,7 +210,8 @@ public class OrderService
         bool isManager,
         CancellationToken cancellationToken = default)
     {
-        Order order = await GetAccessibleOrderAsync(orderId, userId, isManager, cancellationToken);
+        Order order = await GetTrackedOrderAsync(orderId, cancellationToken);
+        EnsureCanAccess(order.UserId, userId, isManager);
         _context.Orders.Remove(order);
         await _context.SaveChangesAsync(cancellationToken);
     }
@@ -182,15 +222,15 @@ public class OrderService
         return order.GetOrderSummary();
     }
 
-    private static void EnsureCanAccess(Order order, string userId, bool isManager)
+    private static void EnsureCanAccess(string? orderUserId, string userId, bool isManager)
     {
         if (isManager)
         {
             return;
         }
 
-        if (string.IsNullOrWhiteSpace(order.UserId) ||
-            !string.Equals(order.UserId, userId, StringComparison.Ordinal))
+        if (string.IsNullOrWhiteSpace(orderUserId) ||
+            !string.Equals(orderUserId, userId, StringComparison.Ordinal))
         {
             throw new ForbiddenException("You do not have access to this order.");
         }
@@ -201,6 +241,85 @@ public class OrderService
         return _context.Orders
             .Include(order => order.OrderItems)
             .ThenInclude(orderItem => orderItem.InventoryItem);
+    }
+
+    private async Task<IReadOnlyList<OrderResponse>> ProjectOrders(
+        IQueryable<Order> query,
+        CancellationToken cancellationToken)
+    {
+        var orders = await query
+            .Select(order => new
+            {
+                order.OrderId,
+                order.CustomerName,
+                order.DatePlaced,
+                Items = order.OrderItems
+                    .OrderBy(orderItem => orderItem.ItemId)
+                    .Select(orderItem => new OrderItemResponse
+                    {
+                        ItemId = orderItem.ItemId,
+                        Name = orderItem.InventoryItem!.Name,
+                        OrderedQuantity = orderItem.Quantity,
+                        AvailableQuantity = orderItem.InventoryItem.Quantity,
+                        Location = orderItem.InventoryItem.Location
+                    })
+                    .ToList()
+            })
+            .ToListAsync(cancellationToken);
+
+        return orders
+            .Select(order => ToResponse(order.OrderId, order.CustomerName, order.DatePlaced, order.Items))
+            .ToList();
+    }
+
+    private static OrderResponse ToResponse(
+        int orderId,
+        string customerName,
+        DateTime datePlaced,
+        List<OrderItemResponse> items)
+    {
+        string placed = datePlaced.ToString("M/d/yyyy", CultureInfo.InvariantCulture);
+        return new OrderResponse
+        {
+            OrderId = orderId,
+            CustomerName = customerName,
+            DatePlaced = datePlaced,
+            Summary = $"Order #{orderId} for {customerName} | Items: {items.Count} | Placed: {placed}",
+            Items = items
+        };
+    }
+
+    private async Task<Order> GetTrackedOrderAsync(int orderId, CancellationToken cancellationToken)
+    {
+        if (orderId <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(orderId), "OrderId must be greater than 0.");
+        }
+
+        Order? order = await _context.Orders
+            .FirstOrDefaultAsync(existing => existing.OrderId == orderId, cancellationToken);
+
+        if (order is null)
+        {
+            throw new NotFoundException($"Order {orderId} was not found.");
+        }
+
+        return order;
+    }
+
+    private async Task<Dictionary<int, InventoryItem>> LoadInventoryItemsAsync(
+        IEnumerable<int> itemIds,
+        CancellationToken cancellationToken)
+    {
+        List<int> ids = itemIds.Distinct().ToList();
+        if (ids.Any(itemId => itemId <= 0))
+        {
+            throw new ArgumentOutOfRangeException(nameof(itemIds), "ItemId must be greater than 0.");
+        }
+
+        return await _context.InventoryItems
+            .Where(item => ids.Contains(item.ItemId))
+            .ToDictionaryAsync(item => item.ItemId, cancellationToken);
     }
 
     private async Task<InventoryItem> GetInventoryItemAsync(int itemId, CancellationToken cancellationToken)

@@ -22,6 +22,7 @@ Orders record requested inventory. They do not reserve or deduct available stock
 | Authentication | ASP.NET Core Identity and JWT bearer tokens |
 | Authorization | Role-based access and order ownership checks |
 | Caching | `IMemoryCache` for `GET /api/inventory` |
+| Query optimization | AsNoTracking, DTO projection, and fewer redundant database calls |
 | API documentation | `Microsoft.AspNetCore.OpenApi` and Swagger UI |
 | Tests | NUnit and `Microsoft.AspNetCore.Mvc.Testing` |
 
@@ -47,9 +48,11 @@ LogiTrack/
 │   ├── 03-API-Controllers.md      Endpoint documentation and test results
 │   ├── 04-Authentication.md       Identity, JWT login, and test results
 │   ├── 05-Authorization.md        Roles, ownership, and access policy
-│   └── 06-Caching.md              Cache expiration, invalidation, and limits
+│   ├── 06-Caching.md              Cache expiration, invalidation, and limits
+│   └── 07-Query-Optimization.md   Query review, changes, and trade-offs
 ├── benchmarks/
-│   └── 01-Caching-Performance.md  Measured inventory timings before and after caching
+│   ├── 01-Caching-Performance.md  Measured inventory timings before and after caching
+│   └── 02-Query-Performance.md    Measured query counts and timings
 ├── submission/                    Course submission artifacts
 ├── global.json
 ├── .gitignore
@@ -128,6 +131,8 @@ Persistence and API tests use isolated temporary SQLite databases.
 - [Authorization](docs/05-Authorization.md)
 - [Caching](docs/06-Caching.md)
 - [Caching performance](benchmarks/01-Caching-Performance.md)
+- [Query optimization](docs/07-Query-Optimization.md)
+- [Query performance](benchmarks/02-Query-Performance.md)
 
 ## Version control
 

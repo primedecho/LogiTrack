@@ -2,7 +2,6 @@ using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using LogiTrack.Api.Configuration;
 using LogiTrack.Api.Dtos;
-using LogiTrack.Api.Models;
 using LogiTrack.Api.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -26,11 +25,11 @@ public class OrderController : ControllerBase
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     public async Task<ActionResult<IEnumerable<OrderResponse>>> GetAll(CancellationToken cancellationToken)
     {
-        IReadOnlyCollection<Order> orders = await _orderService.GetAccessibleOrdersAsync(
+        IReadOnlyList<OrderResponse> orders = await _orderService.GetAccessibleOrdersAsync(
             GetUserId(),
             IsManager(),
             cancellationToken);
-        return Ok(orders.Select(DtoMapper.ToResponse));
+        return Ok(orders);
     }
 
     [HttpGet("{id:int}")]
@@ -41,8 +40,8 @@ public class OrderController : ControllerBase
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     public async Task<ActionResult<OrderResponse>> GetById(int id, CancellationToken cancellationToken)
     {
-        Order order = await _orderService.GetAccessibleOrderAsync(id, GetUserId(), IsManager(), cancellationToken);
-        return Ok(DtoMapper.ToResponse(order));
+        OrderResponse order = await _orderService.GetAccessibleOrderAsync(id, GetUserId(), IsManager(), cancellationToken);
+        return Ok(order);
     }
 
     [HttpPost]
@@ -55,9 +54,8 @@ public class OrderController : ControllerBase
         [FromBody] CreateOrderRequest request,
         CancellationToken cancellationToken)
     {
-        Order order = await _orderService.CreateOrderAsync(request, GetUserId(), cancellationToken);
-        OrderResponse response = DtoMapper.ToResponse(order);
-        return Created($"/api/orders/{order.OrderId}", response);
+        OrderResponse response = await _orderService.CreateOrderAsync(request, GetUserId(), cancellationToken);
+        return Created($"/api/orders/{response.OrderId}", response);
     }
 
     [HttpDelete("{id:int}")]
