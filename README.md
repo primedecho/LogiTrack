@@ -1,12 +1,14 @@
 # LogiTrack
 
-LogiTrack is an ASP.NET Core order management API. Activity 1 added inventory and order models. Activity 2 stores those models in SQLite through Entity Framework Core, with migrations, seeding, and isolated persistence tests. HTTP controllers for inventory and orders are not added yet.
+LogiTrack is an ASP.NET Core order management API. The current stage stores inventory and orders in SQLite and exposes REST endpoints for listing, creating, and deleting those records.
 
 Public repository: [https://github.com/primedecho/LogiTrack](https://github.com/primedecho/LogiTrack)
 
 ## Current status
 
 The solution builds and the API runs locally. Controllers are enabled, OpenAPI is generated, and Swagger UI is available in Development. On startup the API applies the `InitialCreate` migration and seeds sample inventory and orders into a local SQLite database.
+
+Orders record requested inventory. They do not reserve or deduct available stock.
 
 ## Technologies
 
@@ -16,7 +18,7 @@ The solution builds and the API runs locally. Controllers are enabled, OpenAPI i
 | API | ASP.NET Core Web API with controllers |
 | Persistence | Entity Framework Core 11 with SQLite |
 | API documentation | `Microsoft.AspNetCore.OpenApi` and Swagger UI |
-| Tests | NUnit |
+| Tests | NUnit and `Microsoft.AspNetCore.Mvc.Testing` |
 
 ## Project structure
 
@@ -24,8 +26,10 @@ The solution builds and the API runs locally. Controllers are enabled, OpenAPI i
 LogiTrack/
 ├── LogiTrack.sln
 ├── LogiTrack.Api/                 ASP.NET Core Web API
-│   ├── Controllers/               Controller endpoints (empty until later stages)
+│   ├── Controllers/               Inventory and order endpoints
 │   ├── Data/                      LogiTrackContext, seeder, migrations
+│   ├── Dtos/                      Request and response contracts
+│   ├── Exceptions/                API error mapping
 │   ├── Models/                    InventoryItem, Order, OrderItem
 │   ├── Services/                  Inventory and order services
 │   ├── Properties/
@@ -33,8 +37,9 @@ LogiTrack/
 │   └── appsettings*.json
 ├── LogiTrack.Tests/               NUnit test project
 ├── docs/
-│   ├── 01-Business-Logic.md       Activity 1 models, relationships, and rules
-│   └── 02-Database.md             EF Core, migrations, and relationships
+│   ├── 01-Business-Logic.md       Models, relationships, and rules
+│   ├── 02-Database.md             EF Core, migrations, and relationships
+│   └── 03-API-Controllers.md      Endpoint documentation and test results
 ├── benchmarks/                    Performance measurements
 ├── submission/                    Course submission artifacts
 ├── global.json
@@ -69,18 +74,31 @@ Local URLs:
 
 OpenAPI and Swagger UI are enabled in the Development environment for local testing.
 
+## Endpoints
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| `GET` | `/api/inventory` | List inventory items |
+| `POST` | `/api/inventory` | Create an inventory item |
+| `DELETE` | `/api/inventory/{id}` | Delete an unreferenced inventory item |
+| `GET` | `/api/orders` | List orders |
+| `GET` | `/api/orders/{id}` | Get one order with its items |
+| `POST` | `/api/orders` | Create an order with multiple items |
+| `DELETE` | `/api/orders/{id}` | Delete an order |
+
 ## Tests
 
 ```powershell
 dotnet test LogiTrack.sln
 ```
 
-Persistence tests use isolated temporary SQLite databases.
+Persistence and API tests use isolated temporary SQLite databases.
 
 ## Documentation
 
-- [Activity 1: Business Logic and Data Modeling](docs/01-Business-Logic.md)
-- [Activity 2: Entity Framework Core and SQLite](docs/02-Database.md)
+- [Business logic and data modeling](docs/01-Business-Logic.md)
+- [Entity Framework Core and SQLite](docs/02-Database.md)
+- [API controllers](docs/03-API-Controllers.md)
 
 ## Version control
 

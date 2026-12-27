@@ -27,7 +27,7 @@ The SQLite connection string is configured in `appsettings.json`:
 Data Source=App_Data/logitrack.db
 ```
 
-`InventoryService` and `OrderService` receive `LogiTrackContext` and persist changes with `SaveChanges()`. Both services are registered as scoped services so they share the request lifetime context.
+`InventoryService` and `OrderService` receive `LogiTrackContext` and persist changes with `SaveChangesAsync()`. Both services are registered as scoped services so they share the request lifetime context.
 
 On startup the API applies pending migrations and then runs the seeder.
 

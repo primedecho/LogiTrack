@@ -1,11 +1,51 @@
 @LogiTrack.Api_HostAddress = http://localhost:5110
 
-GET {{LogiTrack.Api_HostAddress}}/openapi/v1.json
+GET {{LogiTrack.Api_HostAddress}}/api/inventory
 Accept: application/json
 
 ###
 
-GET {{LogiTrack.Api_HostAddress}}/swagger/index.html
-Accept: text/html
+POST {{LogiTrack.Api_HostAddress}}/api/inventory
+Content-Type: application/json
+
+{
+  "itemId": 20,
+  "name": "Dock Plate",
+  "quantity": 3,
+  "location": "Warehouse A"
+}
+
+###
+
+DELETE {{LogiTrack.Api_HostAddress}}/api/inventory/20
+
+###
+
+GET {{LogiTrack.Api_HostAddress}}/api/orders
+Accept: application/json
+
+###
+
+GET {{LogiTrack.Api_HostAddress}}/api/orders/1001
+Accept: application/json
+
+###
+
+POST {{LogiTrack.Api_HostAddress}}/api/orders
+Content-Type: application/json
+
+{
+  "orderId": 1003,
+  "customerName": "Jordan Lee",
+  "datePlaced": "2025-04-07T00:00:00",
+  "items": [
+    { "itemId": 3, "quantity": 2 },
+    { "itemId": 5, "quantity": 1 }
+  ]
+}
+
+###
+
+DELETE {{LogiTrack.Api_HostAddress}}/api/orders/1003
 
 ###

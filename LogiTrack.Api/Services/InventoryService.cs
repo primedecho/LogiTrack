@@ -1,5 +1,8 @@
 using LogiTrack.Api.Data;
+using LogiTrack.Api.Dtos;
+using LogiTrack.Api.Exceptions;
 using LogiTrack.Api.Models;
+using Microsoft.EntityFrameworkCore;
 
 namespace LogiTrack.Api.Services;
 
@@ -17,60 +20,108 @@ public class InventoryService
         _context = context;
     }
 
-    public IReadOnlyCollection<InventoryItem> GetAll()
+    public async Task<IReadOnlyCollection<InventoryItem>> GetAllAsync(CancellationToken cancellationToken = default)
     {
-        return _context.InventoryItems
+        return await _context.InventoryItems
             .OrderBy(item => item.ItemId)
-            .ToList();
+            .ToListAsync(cancellationToken);
     }
 
-    public InventoryItem GetById(int itemId)
+    public async Task<InventoryItem> GetByIdAsync(int itemId, CancellationToken cancellationToken = default)
     {
         if (itemId <= 0)
         {
             throw new ArgumentOutOfRangeException(nameof(itemId), "ItemId must be greater than 0.");
         }
 
-        InventoryItem? item = _context.InventoryItems.Find(itemId);
+        InventoryItem? item = await _context.InventoryItems.FindAsync([itemId], cancellationToken);
         if (item is null)
         {
-            throw new InvalidOperationException($"Inventory item {itemId} was not found.");
+            throw new NotFoundException($"Inventory item {itemId} was not found.");
         }
 
         return item;
     }
 
-    public InventoryItem AddItem(InventoryItem item)
+    public async Task<InventoryItem> AddItemAsync(InventoryItem item, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(item);
 
-        if (_context.InventoryItems.Any(existing => existing.ItemId == item.ItemId))
+        if (await _context.InventoryItems.AnyAsync(existing => existing.ItemId == item.ItemId, cancellationToken))
         {
-            throw new InvalidOperationException($"Inventory item {item.ItemId} already exists.");
+            throw new ConflictException($"Inventory item {item.ItemId} already exists.");
         }
 
         _context.InventoryItems.Add(item);
-        _context.SaveChanges();
+        await _context.SaveChangesAsync(cancellationToken);
         return item;
     }
 
-    public InventoryItem CreateItem(int itemId, string name, int quantity, string location)
+    public async Task<InventoryItem> CreateItemAsync(
+        int itemId,
+        string name,
+        int quantity,
+        string location,
+        CancellationToken cancellationToken = default)
     {
-        return AddItem(new InventoryItem(itemId, name, quantity, location));
+        return await AddItemAsync(new InventoryItem(itemId, name, quantity, location), cancellationToken);
     }
 
-    public InventoryItem UpdateItem(int itemId, string name, int quantity, string location)
+    public async Task<InventoryItem> CreateItemAsync(
+        CreateInventoryItemRequest request,
+        CancellationToken cancellationToken = default)
     {
-        InventoryItem item = GetById(itemId);
+        ArgumentNullException.ThrowIfNull(request);
+
+        int itemId = request.ItemId ?? await NextItemIdAsync(cancellationToken);
+        return await CreateItemAsync(itemId, request.Name, request.Quantity, request.Location, cancellationToken);
+    }
+
+    public async Task<InventoryItem> UpdateItemAsync(
+        int itemId,
+        string name,
+        int quantity,
+        string location,
+        CancellationToken cancellationToken = default)
+    {
+        InventoryItem item = await GetByIdAsync(itemId, cancellationToken);
         item.Name = name;
         item.Quantity = quantity;
         item.Location = location;
-        _context.SaveChanges();
+        await _context.SaveChangesAsync(cancellationToken);
         return item;
     }
 
-    public string DisplayInfo(int itemId)
+    public async Task DeleteItemAsync(int itemId, CancellationToken cancellationToken = default)
     {
-        return GetById(itemId).DisplayInfo();
+        InventoryItem item = await GetByIdAsync(itemId, cancellationToken);
+
+        bool isReferenced = await _context.OrderItems.AnyAsync(
+            orderItem => orderItem.ItemId == itemId,
+            cancellationToken);
+
+        if (isReferenced)
+        {
+            throw new ConflictException(
+                $"Inventory item {itemId} cannot be deleted because existing orders still reference it.");
+        }
+
+        _context.InventoryItems.Remove(item);
+        await _context.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task<string> DisplayInfoAsync(int itemId, CancellationToken cancellationToken = default)
+    {
+        InventoryItem item = await GetByIdAsync(itemId, cancellationToken);
+        return item.DisplayInfo();
+    }
+
+    private async Task<int> NextItemIdAsync(CancellationToken cancellationToken)
+    {
+        int maxId = await _context.InventoryItems
+            .Select(item => (int?)item.ItemId)
+            .MaxAsync(cancellationToken) ?? 0;
+
+        return maxId + 1;
     }
 }

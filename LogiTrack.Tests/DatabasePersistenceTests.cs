@@ -8,18 +8,18 @@ namespace LogiTrack.Tests;
 public class DatabasePersistenceTests
 {
     [Test]
-    public void InventoryRecords_CanBeCreatedAndRetrieved()
+    public async Task InventoryRecords_CanBeCreatedAndRetrieved()
     {
         using var database = new IsolatedSqliteDatabase();
 
         using (LogiTrackContext writeContext = database.CreateContext())
         {
             var inventoryService = new InventoryService(writeContext);
-            inventoryService.CreateItem(1, "Pallet Jack", 12, "Warehouse A");
+            await inventoryService.CreateItemAsync(1, "Pallet Jack", 12, "Warehouse A");
         }
 
         using LogiTrackContext readContext = database.CreateContext();
-        InventoryItem retrieved = new InventoryService(readContext).GetById(1);
+        InventoryItem retrieved = await new InventoryService(readContext).GetByIdAsync(1);
 
         Assert.That(retrieved.Name, Is.EqualTo("Pallet Jack"));
         Assert.That(retrieved.Quantity, Is.EqualTo(12));
@@ -28,19 +28,19 @@ public class DatabasePersistenceTests
     }
 
     [Test]
-    public void InventoryRecords_CanBeUpdated()
+    public async Task InventoryRecords_CanBeUpdated()
     {
         using var database = new IsolatedSqliteDatabase();
 
         using (LogiTrackContext writeContext = database.CreateContext())
         {
             var inventoryService = new InventoryService(writeContext);
-            inventoryService.CreateItem(1, "Pallet Jack", 12, "Warehouse A");
-            inventoryService.UpdateItem(1, "Electric Pallet Jack", 9, "Warehouse B");
+            await inventoryService.CreateItemAsync(1, "Pallet Jack", 12, "Warehouse A");
+            await inventoryService.UpdateItemAsync(1, "Electric Pallet Jack", 9, "Warehouse B");
         }
 
         using LogiTrackContext readContext = database.CreateContext();
-        InventoryItem updated = new InventoryService(readContext).GetById(1);
+        InventoryItem updated = await new InventoryService(readContext).GetByIdAsync(1);
 
         Assert.That(updated.Name, Is.EqualTo("Electric Pallet Jack"));
         Assert.That(updated.Quantity, Is.EqualTo(9));
@@ -49,7 +49,7 @@ public class DatabasePersistenceTests
     }
 
     [Test]
-    public void Orders_CanContainMultipleInventoryItems()
+    public async Task Orders_CanContainMultipleInventoryItems()
     {
         using var database = new IsolatedSqliteDatabase();
 
@@ -57,15 +57,15 @@ public class DatabasePersistenceTests
         {
             var inventoryService = new InventoryService(writeContext);
             var orderService = new OrderService(writeContext);
-            inventoryService.CreateItem(1, "Pallet Jack", 12, "Warehouse A");
-            inventoryService.CreateItem(2, "Forklift", 4, "Warehouse B");
-            orderService.CreateOrder(1001, "Samir", new DateTime(2025, 4, 5));
-            orderService.AddItem(1001, 1, 2);
-            orderService.AddItem(1001, 2, 1);
+            await inventoryService.CreateItemAsync(1, "Pallet Jack", 12, "Warehouse A");
+            await inventoryService.CreateItemAsync(2, "Forklift", 4, "Warehouse B");
+            await orderService.CreateOrderAsync(1001, "Samir", new DateTime(2025, 4, 5));
+            await orderService.AddItemAsync(1001, 1, 2);
+            await orderService.AddItemAsync(1001, 2, 1);
         }
 
         using LogiTrackContext readContext = database.CreateContext();
-        Order order = new OrderService(readContext).GetById(1001);
+        Order order = await new OrderService(readContext).GetByIdAsync(1001);
 
         Assert.That(order.OrderItems, Has.Count.EqualTo(2));
         Assert.That(order.Items.Select(item => item.Name), Is.EquivalentTo(new[] { "Pallet Jack", "Forklift" }));
@@ -73,7 +73,7 @@ public class DatabasePersistenceTests
     }
 
     [Test]
-    public void OrderRelationships_ArePersistedWithoutDuplicatingInventoryRecords()
+    public async Task OrderRelationships_ArePersistedWithoutDuplicatingInventoryRecords()
     {
         using var database = new IsolatedSqliteDatabase();
 
@@ -83,9 +83,9 @@ public class DatabasePersistenceTests
         }
 
         using LogiTrackContext readContext = database.CreateContext();
-        Order samirOrder = new OrderService(readContext).GetById(1001);
-        Order alexOrder = new OrderService(readContext).GetById(1002);
-        InventoryItem palletJack = new InventoryService(readContext).GetById(1);
+        Order samirOrder = await new OrderService(readContext).GetByIdAsync(1001);
+        Order alexOrder = await new OrderService(readContext).GetByIdAsync(1002);
+        InventoryItem palletJack = await new InventoryService(readContext).GetByIdAsync(1);
 
         Assert.That(readContext.InventoryItems.Count(), Is.EqualTo(5));
         Assert.That(samirOrder.OrderItems.Select(item => item.ItemId), Is.EquivalentTo(new[] { 1, 2 }));

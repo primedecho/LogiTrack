@@ -110,7 +110,7 @@ Order 1002 (Alex)
 
 `OrderService` creates orders and looks up catalog items before calling the order model. Because both orders receive the catalog instance, two orders share one inventory record.
 
-Activity 2 persists those services through Entity Framework Core. Controllers are still empty in this stage.
+Later stages persist those services through Entity Framework Core and expose them through REST controllers. Orders record requested inventory and do not reserve or deduct available stock.
 
 ## Validation and null checks
 
