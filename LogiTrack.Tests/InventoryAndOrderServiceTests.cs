@@ -1,4 +1,5 @@
 using LogiTrack.Api.Data;
+using LogiTrack.Api.Dtos;
 using LogiTrack.Api.Exceptions;
 using LogiTrack.Api.Models;
 using LogiTrack.Api.Services;
@@ -99,5 +100,34 @@ public class InventoryAndOrderServiceTests
 
         Assert.That(await orderService.GetOrderSummaryAsync(1001), Is.EqualTo("Order #1001 for Samir | Items: 1 | Placed: 4/5/2025"));
         Assert.That(context.OrderItems.Count(), Is.EqualTo(1));
+    }
+
+    [Test]
+    public async Task OrderService_CreateOrderRequest_RejectsMissingInventoryItem()
+    {
+        using var database = new IsolatedSqliteDatabase();
+        using LogiTrackContext context = database.CreateContext();
+        var orderService = new OrderService(context);
+
+        Assert.ThrowsAsync<NotFoundException>(() => orderService.CreateOrderAsync(
+            new CreateOrderRequest
+            {
+                CustomerName = "Samir",
+                Items = [new CreateOrderItemRequest { ItemId = 99, Quantity = 1 }]
+            },
+            "user-1"));
+    }
+
+    [Test]
+    public async Task OrderService_AddItem_RejectsInvalidQuantity()
+    {
+        using var database = new IsolatedSqliteDatabase();
+        using LogiTrackContext context = database.CreateContext();
+        var inventoryService = new InventoryService(context);
+        var orderService = new OrderService(context);
+        await inventoryService.CreateItemAsync(1, "Pallet Jack", 12, "Warehouse A");
+        await orderService.CreateOrderAsync(1001, "Samir", new DateTime(2025, 4, 5));
+
+        Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => orderService.AddItemAsync(1001, 1, 0));
     }
 }

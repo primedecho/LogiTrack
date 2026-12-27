@@ -50,7 +50,8 @@ LogiTrack/
 │   ├── 05-Authorization.md        Roles, ownership, and access policy
 │   ├── 06-Caching.md              Cache expiration, invalidation, and limits
 │   ├── 07-Query-Optimization.md   Query review, changes, and trade-offs
-│   └── 08-State-Persistence.md    Durable SQLite state and restart verification
+│   ├── 08-State-Persistence.md    Durable SQLite state and restart verification
+│   └── 09-Final-Testing.md        Capstone review, test results, and limitations
 ├── benchmarks/
 │   ├── 01-Caching-Performance.md  Measured inventory timings before and after caching
 │   └── 02-Query-Performance.md    Measured query counts and timings
@@ -135,6 +136,7 @@ Persistence and API tests use isolated temporary SQLite databases.
 - [Query optimization](docs/07-Query-Optimization.md)
 - [Query performance](benchmarks/02-Query-Performance.md)
 - [State persistence](docs/08-State-Persistence.md)
+- [Final testing](docs/09-Final-Testing.md)
 
 ## Version control
 

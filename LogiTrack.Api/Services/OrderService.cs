@@ -1,4 +1,3 @@
-using System.Globalization;
 using LogiTrack.Api.Data;
 using LogiTrack.Api.Dtos;
 using LogiTrack.Api.Exceptions;
@@ -278,13 +277,12 @@ public class OrderService
         DateTime datePlaced,
         List<OrderItemResponse> items)
     {
-        string placed = datePlaced.ToString("M/d/yyyy", CultureInfo.InvariantCulture);
         return new OrderResponse
         {
             OrderId = orderId,
             CustomerName = customerName,
             DatePlaced = datePlaced,
-            Summary = $"Order #{orderId} for {customerName} | Items: {items.Count} | Placed: {placed}",
+            Summary = Order.FormatSummary(orderId, customerName, datePlaced, items.Count),
             Items = items
         };
     }

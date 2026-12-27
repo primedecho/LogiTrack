@@ -85,6 +85,11 @@ public class InventoryItem
 
     public string DisplayInfo()
     {
-        return $"Item: {Name} | Quantity: {Quantity} | Location: {Location}";
+        return FormatDisplayInfo(Name, Quantity, Location);
+    }
+
+    public static string FormatDisplayInfo(string name, int quantity, string location)
+    {
+        return $"Item: {name} | Quantity: {quantity} | Location: {location}";
     }
 }

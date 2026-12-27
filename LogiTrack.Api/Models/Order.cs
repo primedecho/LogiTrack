@@ -141,7 +141,12 @@ public class Order
 
     public string GetOrderSummary()
     {
-        string placed = DatePlaced.ToString("M/d/yyyy", CultureInfo.InvariantCulture);
-        return $"Order #{OrderId} for {CustomerName} | Items: {OrderItems.Count} | Placed: {placed}";
+        return FormatSummary(OrderId, CustomerName, DatePlaced, OrderItems.Count);
+    }
+
+    public static string FormatSummary(int orderId, string customerName, DateTime datePlaced, int itemCount)
+    {
+        string placed = datePlaced.ToString("M/d/yyyy", CultureInfo.InvariantCulture);
+        return $"Order #{orderId} for {customerName} | Items: {itemCount} | Placed: {placed}";
     }
 }

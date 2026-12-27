@@ -194,18 +194,28 @@ public class InventoryService
     private async Task<List<InventoryItemResponse>> QueryInventoryResponsesAsync(CancellationToken cancellationToken)
     {
         _logger?.LogInformation("Inventory database query executed.");
-        return await _context.InventoryItems
+        var items = await _context.InventoryItems
             .AsNoTracking()
             .OrderBy(item => item.ItemId)
+            .Select(item => new
+            {
+                item.ItemId,
+                item.Name,
+                item.Quantity,
+                item.Location
+            })
+            .ToListAsync(cancellationToken);
+
+        return items
             .Select(item => new InventoryItemResponse
             {
                 ItemId = item.ItemId,
                 Name = item.Name,
                 Quantity = item.Quantity,
                 Location = item.Location,
-                DisplayInfo = "Item: " + item.Name + " | Quantity: " + item.Quantity + " | Location: " + item.Location
+                DisplayInfo = InventoryItem.FormatDisplayInfo(item.Name, item.Quantity, item.Location)
             })
-            .ToListAsync(cancellationToken);
+            .ToList();
     }
 
     private async Task<int> NextItemIdAsync(CancellationToken cancellationToken)
