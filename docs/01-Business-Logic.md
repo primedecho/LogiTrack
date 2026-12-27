@@ -1,6 +1,6 @@
 # Activity 1: Business Logic and Data Modeling
 
-This stage introduces the LogiTrack domain models and the business rules that keep inventory stock separate from ordered quantities. Persistence and HTTP endpoints are deferred to later stages. The current services keep data in memory so the models can be exercised and tested.
+This stage introduces the LogiTrack domain models and the business rules that keep inventory stock separate from ordered quantities. HTTP endpoints are deferred to later stages. Activity 2 stores the same models in SQLite; the model rules below still apply.
 
 ## Models
 
@@ -106,11 +106,11 @@ Order 1002 (Alex)
 
 ### Services
 
-`InventoryService` is the in-memory catalog. It stores each `InventoryItem` once, keyed by `ItemId`, and rejects duplicate identifiers.
+`InventoryService` stores each `InventoryItem` once, keyed by `ItemId`, and rejects duplicate identifiers.
 
 `OrderService` creates orders and looks up catalog items before calling the order model. Because both orders receive the catalog instance, two orders share one inventory record.
 
-The API registers both services as singletons. Controllers are still empty in this stage.
+Activity 2 persists those services through Entity Framework Core. Controllers are still empty in this stage.
 
 ## Validation and null checks
 

@@ -6,7 +6,13 @@ namespace LogiTrack.Api.Models;
 /// </summary>
 public class OrderItem
 {
+    private int _orderId;
+    private int _itemId;
     private int _quantity;
+
+    public OrderItem()
+    {
+    }
 
     public OrderItem(Order order, InventoryItem inventoryItem, int quantity)
     {
@@ -20,9 +26,33 @@ public class OrderItem
         Quantity = quantity;
     }
 
-    public int OrderId { get; }
+    public int OrderId
+    {
+        get => _orderId;
+        set
+        {
+            if (value <= 0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(OrderId), "OrderId must be greater than 0.");
+            }
 
-    public int ItemId { get; }
+            _orderId = value;
+        }
+    }
+
+    public int ItemId
+    {
+        get => _itemId;
+        set
+        {
+            if (value <= 0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(ItemId), "ItemId must be greater than 0.");
+            }
+
+            _itemId = value;
+        }
+    }
 
     public int Quantity
     {
@@ -38,7 +68,7 @@ public class OrderItem
         }
     }
 
-    public Order Order { get; }
+    public Order? Order { get; set; }
 
-    public InventoryItem InventoryItem { get; }
+    public InventoryItem? InventoryItem { get; set; }
 }

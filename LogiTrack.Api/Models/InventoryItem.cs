@@ -81,6 +81,8 @@ public class InventoryItem
         }
     }
 
+    public ICollection<OrderItem> OrderItems { get; set; } = new List<OrderItem>();
+
     public string DisplayInfo()
     {
         return $"Item: {Name} | Quantity: {Quantity} | Location: {Location}";

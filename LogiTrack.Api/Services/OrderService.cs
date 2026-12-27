@@ -1,24 +1,27 @@
+using LogiTrack.Api.Data;
 using LogiTrack.Api.Models;
+using Microsoft.EntityFrameworkCore;
 
 namespace LogiTrack.Api.Services;
 
 /// <summary>
-/// Creates orders and attaches catalog inventory items through OrderItem records.
+/// Creates orders and attaches catalog inventory items through persisted OrderItem records.
 /// </summary>
 public class OrderService
 {
-    private readonly InventoryService _inventoryService;
-    private readonly Dictionary<int, Order> _orders = [];
+    private readonly LogiTrackContext _context;
 
-    public OrderService(InventoryService inventoryService)
+    public OrderService(LogiTrackContext context)
     {
-        ArgumentNullException.ThrowIfNull(inventoryService);
-        _inventoryService = inventoryService;
+        ArgumentNullException.ThrowIfNull(context);
+        _context = context;
     }
 
     public IReadOnlyCollection<Order> GetAll()
     {
-        return _orders.Values.ToList();
+        return QueryOrders()
+            .OrderBy(order => order.OrderId)
+            .ToList();
     }
 
     public Order GetById(int orderId)
@@ -28,7 +31,8 @@ public class OrderService
             throw new ArgumentOutOfRangeException(nameof(orderId), "OrderId must be greater than 0.");
         }
 
-        if (!_orders.TryGetValue(orderId, out Order? order))
+        Order? order = QueryOrders().FirstOrDefault(existing => existing.OrderId == orderId);
+        if (order is null)
         {
             throw new InvalidOperationException($"Order {orderId} was not found.");
         }
@@ -38,30 +42,64 @@ public class OrderService
 
     public Order CreateOrder(int orderId, string customerName, DateTime datePlaced)
     {
-        if (_orders.ContainsKey(orderId))
+        if (_context.Orders.Any(existing => existing.OrderId == orderId))
         {
             throw new InvalidOperationException($"Order {orderId} already exists.");
         }
 
         var order = new Order(orderId, customerName, datePlaced);
-        _orders[order.OrderId] = order;
+        _context.Orders.Add(order);
+        _context.SaveChanges();
         return order;
     }
 
     public void AddItem(int orderId, int itemId, int quantity = 1)
     {
         Order order = GetById(orderId);
-        InventoryItem item = _inventoryService.GetById(itemId);
+        InventoryItem item = GetInventoryItem(itemId);
         order.AddItem(item, quantity);
+        _context.SaveChanges();
     }
 
     public void RemoveItem(int orderId, int itemId)
     {
-        GetById(orderId).RemoveItem(itemId);
+        Order order = GetById(orderId);
+        OrderItem? orderItem = order.OrderItems.FirstOrDefault(existing => existing.ItemId == itemId);
+        order.RemoveItem(itemId);
+
+        if (orderItem is not null)
+        {
+            _context.OrderItems.Remove(orderItem);
+        }
+
+        _context.SaveChanges();
     }
 
     public string GetOrderSummary(int orderId)
     {
         return GetById(orderId).GetOrderSummary();
+    }
+
+    private IQueryable<Order> QueryOrders()
+    {
+        return _context.Orders
+            .Include(order => order.OrderItems)
+            .ThenInclude(orderItem => orderItem.InventoryItem);
+    }
+
+    private InventoryItem GetInventoryItem(int itemId)
+    {
+        if (itemId <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(itemId), "ItemId must be greater than 0.");
+        }
+
+        InventoryItem? item = _context.InventoryItems.Find(itemId);
+        if (item is null)
+        {
+            throw new InvalidOperationException($"Inventory item {itemId} was not found.");
+        }
+
+        return item;
     }
 }

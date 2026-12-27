@@ -74,7 +74,11 @@ public class Order
     /// <summary>
     /// Inventory records referenced by this order. The same instance can be shared across orders.
     /// </summary>
-    public IReadOnlyList<InventoryItem> Items => _orderItems.Select(orderItem => orderItem.InventoryItem).ToList();
+    public IReadOnlyList<InventoryItem> Items =>
+        _orderItems
+            .Where(orderItem => orderItem.InventoryItem is not null)
+            .Select(orderItem => orderItem.InventoryItem!)
+            .ToList();
 
     public void AddItem(InventoryItem item)
     {
